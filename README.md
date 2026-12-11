@@ -54,7 +54,7 @@ docker run --rm -p 8000:8000 -v league-data:/app/data amateur-league
 3. В настройках репозитория откройте `Settings → Pages` и выберите `Source: GitHub Actions`.
 4. Workflow `.github/workflows/ci-cd.yml` запускает `pytest` при создании Pull Request в `main`.
 5. После успешного push в `main` workflow публикует каталог `docs/` в GitHub Pages и собирает Docker-образ в `ghcr.io`.
-6. После первой публикации откройте пакет в `GitHub → Packages → amateur-league-tournament → Package settings → Change visibility` и установите `Public`. Это необходимо для скачивания образа без авторизации.
+6. Пакет GHCR переведён в режим `Public`, поэтому Docker-образ можно скачивать без авторизации.
 7. Скопируйте адрес GitHub Pages в поле `About → Website` на главной странице репозитория.
 
 Адреса:
