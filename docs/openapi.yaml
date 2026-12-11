@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: Турнирная таблица любительской лиги
+  version: 1.0.0
+  description: API для ведения команд, результатов матчей и автоматического расчёта турнирной таблицы.
+servers:
+  - url: http://localhost:8000
+    description: Локальный сервер приложения
+tags:
+  - name: Команды
+  - name: Матчи
+  - name: Турнирная таблица
+paths:
+  /health:
+    get:
+      tags: [Команды]
+      summary: Проверить состояние сервиса
+      responses:
+        '200':
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+  /api/teams:
+    get:
+      tags: [Команды]
+      summary: Получить список команд
+      responses:
+        '200':
+          description: Список команд
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Team'
+    post:
+      tags: [Команды]
+      summary: Добавить команду
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamCreate'
+      responses:
+        '201':
+          description: Команда создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '409':
+          description: Команда с таким названием уже существует
+        '422':
+          description: Ошибка проверки входных данных
+  /api/matches:
+    get:
+      tags: [Матчи]
+      summary: Получить список зарегистрированных матчей
+      responses:
+        '200':
+          description: Список матчей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Match'
+    post:
+      tags: [Матчи]
+      summary: Записать результат матча
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchCreate'
+      responses:
+        '201':
+          description: Результат сохранён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+        '404':
+          description: Одна или обе команды не найдены
+        '422':
+          description: Некорректные данные матча
+  /api/matches/{match_id}:
+    delete:
+      tags: [Матчи]
+      summary: Удалить матч и пересчитать таблицу
+      parameters:
+        - name: match_id
+          in: path
+          required: true
+          description: Идентификатор матча
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Матч удалён
+        '404':
+          description: Матч не найден
+  /api/standings:
+    get:
+      tags: [Турнирная таблица]
+      summary: Получить рассчитанную турнирную таблицу
+      description: >-
+        Очки начисляются по схеме 3 за победу, 1 за ничью и 0 за поражение.
+        Сортировка выполняется по очкам, разнице забитых и пропущенных мячей,
+        количеству забитых мячей и названию команды.
+      responses:
+        '200':
+          description: Турнирная таблица
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Standing'
+components:
+  schemas:
+    TeamCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Название команды; пробелы по краям удаляются
+          examples: [ФК Молния]
+    Team:
+      allOf:
+        - $ref: '#/components/schemas/TeamCreate'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+              minimum: 1
+    MatchCreate:
+      type: object
+      required: [home_team_id, away_team_id, home_score, away_score]
+      properties:
+        home_team_id:
+          type: integer
+          minimum: 1
+        away_team_id:
+          type: integer
+          minimum: 1
+          description: Должен отличаться от home_team_id
+        home_score:
+          type: integer
+          minimum: 0
+          maximum: 999
+        away_score:
+          type: integer
+          minimum: 0
+          maximum: 999
+    Match:
+      allOf:
+        - $ref: '#/components/schemas/MatchCreate'
+        - type: object
+          required: [id, home_team, away_team]
+          properties:
+            id:
+              type: integer
+              minimum: 1
+            home_team:
+              type: string
+            away_team:
+              type: string
+    Standing:
+      type: object
+      required:
+        - position
+        - team_id
+        - team
+        - played
+        - wins
+        - draws
+        - losses
+        - goals_for
+        - goals_against
+        - goal_difference
+        - points
+      properties:
+        position: { type: integer, minimum: 1 }
+        team_id: { type: integer, minimum: 1 }
+        team: { type: string }
+        played: { type: integer, minimum: 0 }
+        wins: { type: integer, minimum: 0 }
+        draws: { type: integer, minimum: 0 }
+        losses: { type: integer, minimum: 0 }
+        goals_for: { type: integer, minimum: 0 }
+        goals_against: { type: integer, minimum: 0 }
+        goal_difference: { type: integer }
+        points: { type: integer, minimum: 0 }
