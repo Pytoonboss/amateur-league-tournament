@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Турнирная таблица любительской лиги</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#18212f;background:#f4f7fb}
+    *{box-sizing:border-box}body{margin:0}header{background:#13243a;color:#fff;padding:28px 20px}
+    main{max-width:1100px;margin:28px auto;padding:0 18px}.panel{background:#fff;border:1px solid #e3e9f1;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 6px 22px #102a4308}
+    h1{margin:0;font-size:26px}h2{font-size:19px;margin:0 0 16px}.sub{color:#c5d2e1;margin:7px 0 0}
+    form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{font:inherit;border-radius:9px;padding:11px 13px;border:1px solid #ccd6e2}
+    input,select{background:#fff;min-width:150px;flex:1}button{background:#2457d6;color:#fff;border:0;font-weight:600;cursor:pointer}
+    button:hover{background:#1745b9}.danger{background:#a93434;padding:7px 10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f5;white-space:nowrap}
+    th{color:#64748b;font-weight:600;background:#fafbfd}tr:last-child td{border-bottom:0}.num{text-align:right}
+    .muted{color:#718096}.empty{text-align:center;color:#718096;padding:24px}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.panel{overflow:auto}h1{font-size:21px}}
+  </style>
+</head>
+<body>
+<header><h1>🏆 Турнирная таблица любительской лиги</h1><p class="sub">Команды · Матчи · Результаты чемпионата</p></header>
+<main>
+  <div class="grid">
+    <section class="panel">
+      <h2>Добавить команду</h2>
+      <form id="team-form"><input id="team-name" placeholder="Название команды" maxlength="60" required><button>Добавить</button></form>
+      <p id="team-message" class="muted"></p>
+    </section>
+    <section class="panel">
+      <h2>Записать результат</h2>
+      <form id="match-form">
+        <select id="home-team" required></select><input id="home-score" type="number" min="0" max="999" value="0" required>
+        <select id="away-team" required></select><input id="away-score" type="number" min="0" max="999" value="0" required>
+        <button>Сохранить матч</button>
+      </form>
+      <p id="match-message" class="muted"></p>
+    </section>
+  </div>
+  <section class="panel">
+    <h2>Турнирная таблица</h2>
+    <div id="standings"><p class="empty">Загрузка…</p></div>
+  </section>
+  <section class="panel">
+    <h2>История матчей</h2>
+    <div id="matches"><p class="empty">Загрузка…</p></div>
+  </section>
+  <p class="muted">Очки: победа — 3, ничья — 1, поражение — 0. При равенстве очков учитывается разница мячей, затем число забитых мячей.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(url,options={}){const r=await fetch(url,{headers:{'Content-Type':'application/json'},...options});let data=null;if(r.status!==204){data=await r.json()}if(!r.ok)throw new Error(data?.detail||'Ошибка запроса');return data}
+function table(headers,rows){if(!rows.length)return '<p class="empty">Пока нет данных</p>';return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
+async function refresh(){
+ const [teams,standings,matches]=await Promise.all([api('/api/teams'),api('/api/standings'),api('/api/matches')]);
+ for(const id of ['home-team','away-team']){const old=$(id).value;$(id).innerHTML=teams.map(t=>'<option value="'+t.id+'">'+t.name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</option>').join('');if(teams.some(t=>String(t.id)===old))$(id).value=old}
+ $('standings').innerHTML=table(['#','Команда','И','В','Н','П','ЗМ','ПМ','РМ','О'],standings.map(s=>'<tr><td>'+s.position+'</td><td><b>'+s.team+'</b></td><td>'+s.played+'</td><td>'+s.wins+'</td><td>'+s.draws+'</td><td>'+s.losses+'</td><td>'+s.goals_for+'</td><td>'+s.goals_against+'</td><td>'+s.goal_difference+'</td><td><b>'+s.points+'</b></td></tr>'));
+ $('matches').innerHTML=table(['Матч','Счёт',''],matches.map(m=>'<tr><td>'+m.home_team+' — '+m.away_team+'</td><td><b>'+m.home_score+':'+m.away_score+'</b></td><td class="num"><button class="danger" onclick="removeMatch('+m.id+')">Удалить</button></td></tr>'));
+}
+$('team-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/teams',{method:'POST',body:JSON.stringify({name:$('team-name').value})});$('team-name').value='';$('team-message').textContent='Команда добавлена';await refresh()}catch(err){$('team-message').textContent=err.message}});
+$('match-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/matches',{method:'POST',body:JSON.stringify({home_team_id:+$('home-team').value,away_team_id:+$('away-team').value,home_score:+$('home-score').value,away_score:+$('away-score').value})});$('match-message').textContent='Результат сохранён';await refresh()}catch(err){$('match-message').textContent=err.message}});
+async function removeMatch(id){if(!confirm('Удалить этот матч?'))return;try{await api('/api/matches/'+id,{method:'DELETE'});await refresh()}catch(err){alert(err.message)}}
+refresh().catch(e=>{$('standings').textContent=e.message});
+</script>
+</body>
+</html>
