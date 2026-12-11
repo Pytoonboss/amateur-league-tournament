@@ -1,0 +1,1 @@
+"""Amateur league tournament application."""
